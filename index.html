@@ -68,17 +68,24 @@
   .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
   @media (max-width:760px){.grid{grid-template-columns:repeat(4,1fr);gap:9px}}
   @media (max-width:520px){.grid{grid-template-columns:repeat(3,1fr);gap:9px}}
-  .code{position:relative;height:52px;border:1px solid var(--line-hi);border-radius:999px;padding:0 14px;background:transparent;
-    display:flex;align-items:center;justify-content:center;transition:border-color .15s,transform .1s,color .15s}
+  .code{position:relative;min-height:54px;border:1px solid var(--line-hi);border-radius:999px;padding:8px 14px;background:transparent;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:border-color .15s,transform .1s,color .15s;min-width:0}
   .code:hover{border-color:var(--gold)}
   .code:active{transform:scale(.96)}
-  .code .c{font-family:'Fraunces',serif;font-size:17px;letter-spacing:.04em;color:var(--ivory);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .code .c{font-family:'Fraunces',serif;font-size:17px;line-height:1.15;letter-spacing:.04em;color:var(--ivory);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .groups{display:flex;flex-direction:column;gap:30px}
+  .group-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-bottom:12px;padding-bottom:9px;border-bottom:1px solid var(--line)}
+  .group-head .gt{font-family:'Fraunces',serif;font-size:20px;color:var(--ivory);letter-spacing:.01em}
+  .group-head .gs{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-soft)}
+  .code .t{font-size:10.5px;line-height:1.2;letter-spacing:.04em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  @media (max-width:520px){.code{padding:8px 5px}.code .t{font-size:9.5px;letter-spacing:0}}
+  @media (max-width:360px){.code .t{font-size:8.5px}}
   .code.in-cart{border:1.5px solid var(--gold)}
   .code.in-cart .c{color:var(--gold-soft)}
   .code.soldout{opacity:.3;cursor:default;border-style:dashed}
   .code.soldout .c{text-decoration:line-through;text-decoration-thickness:1px}
   .empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:48px 16px;border:1px dashed var(--line);border-radius:4px;font-weight:300}
-  .skeleton{height:52px;border-radius:999px;background:linear-gradient(90deg,var(--card),var(--card-hi),var(--card));background-size:200% 100%;animation:sh 1.2s infinite}
+  .skeleton{height:54px;border-radius:999px;background:linear-gradient(90deg,var(--card),var(--card-hi),var(--card));background-size:200% 100%;animation:sh 1.2s infinite}
 
   /* bottom bar */
   .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(20,17,13,.97);backdrop-filter:blur(8px);border-top:1px solid var(--line-hi);padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
@@ -182,24 +189,24 @@
 
 <main class="wrap">
   <section class="intro">
-    <h1>Pilih kode,<br><em>checkout</em>, selesai.</h1>
+    <h1>Pilih kode, <em>checkout</em>,<br>bayar, selesai</h1>
     <div class="notice hidden" id="notice"></div>
   </section>
 
   <div class="grid-head">
-    <span class="h">checkout disini</span>
     <span class="n" id="count">memuat…</span>
   </div>
-  <div class="grid" id="grid">
-    <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
-    <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+  <div id="grid" class="groups">
+    <div class="grid">
+      <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    </div>
   </div>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>© 2026 Zupazupazuu Diamonds Jewelery · Ongkir JNT dibayar penerima</span>
-    <span><a id="igLink" href="https://instagram.com/zupazuu.diamonds" target="_blank" rel="noopener">Instagram</a></span>
+    <span>© 2026 Zupazupazuu Diamonds Jewelery</span>
   </div>
 </footer>
 
@@ -301,6 +308,11 @@
   var products = [];
   var byCode = {};
   var SIZES = ['4','5','6','7','8','9','10','11','12','13'];
+  var STONE_LABEL = { moissanite: 'moissanite', cz: 'zircon' };
+  var MATERIAL_LABEL = { silver: 'silver', copper: 'copper' };
+  function typeLabel(p){
+    return [STONE_LABEL[p.stone], MATERIAL_LABEL[p.material]].filter(Boolean).join(' ');
+  }
 
   /* ---------- keranjang (disimpan di browser) ---------- */
   var cart = [];
@@ -385,14 +397,36 @@
     var avail = products.filter(function(p){ return p.stock > 0; }).length;
     $('count').textContent = q ? list.length + ' cocok' : avail + ' tersedia';
     if (!list.length){
-      $('grid').innerHTML = '<div class="empty">' + (q ? 'Kode <strong>' + esc(q) + '</strong> tidak ditemukan.' : 'Belum ada kode. Nantikan sesi berikutnya ya.') + '</div>';
+      $('grid').innerHTML = '<div class="grid"><div class="empty">' + (q ? 'Kode <strong>' + esc(q) + '</strong> tidak ditemukan.' : 'Belum ada kode. Nantikan sesi berikutnya ya.') + '</div></div>';
       return;
     }
-    $('grid').innerHTML = list.map(function(p){
+    // kelompokkan per koleksi (urutan mengikuti urutan produk dari Toko Panel)
+    var groups = [], seen = {};
+    list.forEach(function(p){
+      var key = p.collection || '';
+      if (!seen.hasOwnProperty(key)){ seen[key] = { name: key, items: [] }; groups.push(seen[key]); }
+      seen[key].items.push(p);
+    });
+    groups.sort(function(a, b){
+      if (!a.name !== !b.name) return a.name ? -1 : 1;   // tanpa koleksi di paling bawah
+      return a.name.localeCompare(b.name, 'id', { numeric: true, sensitivity: 'base' });
+    });
+    var hasNames = groups.some(function(g){ return g.name; });
+    $('grid').innerHTML = groups.map(function(g){
+      var labels = [];
+      g.items.forEach(function(p){ var t = typeLabel(p); if (t && labels.indexOf(t) === -1) labels.push(t); });
+      var title = g.name || (hasNames ? 'Lainnya' : '');
+      var sub = labels.length === 1 ? labels[0] : '';
+      var head = title ? '<div class="group-head"><span class="gt">' + esc(title) + '</span>' + (sub ? '<span class="gs">' + esc(sub) + '</span>' : '') + '</div>' : '';
+      return '<section class="group">' + head + '<div class="grid">' + pills(g.items) + '</div></section>';
+    }).join('');
+  }
+  function pills(items){
+    return items.map(function(p){
       var inCart = qtyInCart(p.code, -1);
       var sold = p.stock <= 0;
       var stockTxt = sold ? 'habis' : (p.stock <= 2 ? 'sisa ' + p.stock : '');
-      return '<button class="code' + (sold ? ' soldout' : '') + (inCart ? ' in-cart' : '') + '" data-code="' + esc(p.code) + '" aria-label="Kode ' + esc(p.code) + (stockTxt ? ', ' + stockTxt : '') + '"' + (sold ? ' aria-disabled="true"' : '') + '>' +
+      return '<button class="code' + (sold ? ' soldout' : '') + (inCart ? ' in-cart' : '') + '" data-code="' + esc(p.code) + '" aria-label="Kode ' + esc(p.code) + (typeLabel(p) ? ', ' + esc(typeLabel(p)) : '') + (stockTxt ? ', ' + stockTxt : '') + '"' + (sold ? ' aria-disabled="true"' : '') + '>' +
         '<span class="c">' + esc(p.code) + '</span>' +
       '</button>';
     }).join('');
@@ -409,7 +443,7 @@
   function openPick(p){
     pick = { p: p, qty: 1, size: null };
     $('pickCode').textContent = p.code;
-    var nm = p.name && p.name.id && p.name.id !== p.code ? p.name.id : '';
+    var nm = [p.collection || '', p.name && p.name.id && p.name.id !== p.code ? p.name.id : '', typeLabel(p)].filter(Boolean).join(' · ');
     $('pickName').textContent = nm; $('pickName').classList.toggle('hidden', !nm);
     $('pickPrice').textContent = rp(p.price);
     $('pickStock').textContent = 'Stok ' + p.stock + (p.needsSize ? '' : ' · all size / adjustable');
@@ -465,7 +499,7 @@
         var p = byCode[c.code] || { price: 0, stock: 0 };
         var canAdd = maxFor(p, i) > c.qty;
         return '<div class="cart-item">' +
-          '<div class="info"><div class="c">' + esc(c.code) + '</div><div class="m">' + rp(p.price) + (c.size ? ' · ukuran ' + esc(c.size) : '') + '</div></div>' +
+          '<div class="info"><div class="c">' + esc(c.code) + '</div><div class="m">' + (typeLabel(p) ? esc(typeLabel(p)) + ' · ' : '') + rp(p.price) + (c.size ? ' · ukuran ' + esc(c.size) : '') + '</div></div>' +
           '<div class="stepper"><button data-dec="' + i + '" aria-label="Kurangi">−</button><span>' + c.qty + '</span><button data-inc="' + i + '"' + (canAdd ? '' : ' disabled') + ' aria-label="Tambah">+</button></div>' +
           '<div class="p">' + rp(p.price * c.qty) + '</div>' +
         '</div>';
