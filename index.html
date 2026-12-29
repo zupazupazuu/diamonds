@@ -132,6 +132,21 @@
   .code.in-cart .c{color:var(--gold-soft)}
   .code.soldout{opacity:.3;cursor:default;border-style:dashed}
   .code.soldout .c{text-decoration:line-through;text-decoration-thickness:1px}
+  /* foto etalase & foto kode (diupload lewat Toko Panel) */
+  .group-photo{display:block;width:100%;max-width:420px;aspect-ratio:1/1;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card);margin-bottom:14px;cursor:zoom-in}
+  .group-photo img{display:block;width:100%;height:100%;object-fit:cover}
+  .grid.photos{grid-template-columns:repeat(5,1fr);gap:12px}
+  @media (max-width:900px){.grid.photos{grid-template-columns:repeat(4,1fr);gap:10px}}
+  @media (max-width:560px){.grid.photos{grid-template-columns:repeat(3,1fr);gap:8px}}
+  .photos .code{border-radius:8px;padding:0 0 8px;gap:8px;overflow:hidden;justify-content:flex-start;background:var(--card)}
+  .photos .code .ph{width:100%;aspect-ratio:1/1;background:var(--card-hi);display:block}
+  .photos .code .ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .photos .code .c{padding:0 6px}
+  .pick-photo{display:block;width:min(100%,42vh);aspect-ratio:1/1;padding:0;border:none;border-radius:8px;overflow:hidden;background:var(--card);margin:26px 0 18px;cursor:zoom-in}
+  .pick-photo img{display:block;width:100%;height:100%;object-fit:cover}
+  .cart-item .th{width:52px;height:52px;border-radius:6px;object-fit:cover;flex-shrink:0}
+  .zoom{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;border:none;padding:16px;width:100%;cursor:zoom-out}
+  .zoom img{max-width:100%;max-height:100%;object-fit:contain}
   .empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:48px 16px;border:1px dashed var(--line);border-radius:4px;font-weight:300}
   .skeleton{height:38px;border-radius:999px;background:linear-gradient(90deg,var(--card),var(--card-hi),var(--card));background-size:200% 100%;animation:sh 1.2s infinite}
 
@@ -285,10 +300,12 @@
 
 
 <div class="overlay" id="overlay"></div>
+<button type="button" class="zoom hidden" id="zoom" aria-label="Tutup" data-i18n-aria="close"></button>
 
 <!-- PILIH KODE -->
 <div class="sheet" id="pickSheet" role="dialog" aria-modal="true" aria-labelledby="pickCode">
   <button class="x" data-close aria-label="Tutup" data-i18n-aria="close">×</button>
+  <button type="button" class="pick-photo hidden" id="pickPhoto"></button>
   <div class="label" data-i18n="code">Kode</div>
   <div class="pick-code" id="pickCode"></div>
   <div class="pick-name" id="pickName"></div>
@@ -517,7 +534,17 @@
   }
   $('overlay').addEventListener('click', closeSheet);
   document.querySelectorAll('[data-close]').forEach(function(b){ b.addEventListener('click', closeSheet); });
-  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if (!$('zoom').classList.contains('hidden')) $('zoom').classList.add('hidden'); else closeSheet();
+  });
+
+  /* ---------- foto ---------- */
+  var colPhotos = {}; // { "Collection A": "/photos/xxx.jpg" }
+  function imgTag(path, alt, cls){ return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + esc(API_BASE_URL + path) + '" alt="' + esc(alt) + '" loading="lazy">'; }
+  function zoom(btn){ var im = btn.querySelector('img'); if (!im) return; $('zoom').innerHTML = '<img src="' + esc(im.src) + '" alt="' + esc(im.alt) + '">'; $('zoom').classList.remove('hidden'); }
+  $('zoom').addEventListener('click', function(){ this.classList.add('hidden'); });
+  $('pickPhoto').addEventListener('click', function(){ zoom(this); });
 
   /* ---------- muat data ---------- */
   function load(){
@@ -528,8 +555,10 @@
     }
     return Promise.all([
       fetch(API_BASE_URL + '/api/products').then(function(r){ if (!r.ok) throw 0; return r.json(); }),
-      fetch(API_BASE_URL + '/api/store').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
+      fetch(API_BASE_URL + '/api/store').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; }),
+      fetch(API_BASE_URL + '/api/collections').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
     ]).then(function(res){
+      colPhotos = res[2] || {};
       products = res[0] || [];
       byCode = {}; products.forEach(function(p){ byCode[p.code] = p; });
       var s = res[1] || {};
@@ -599,20 +628,24 @@
       var title = g.name || (hasNames ? t('others') : '');
       var sub = labels.length === 1 ? labels[0] : '';
       var head = title ? '<div class="group-head"><span class="gt">' + esc(title) + '</span>' + (sub ? '<span class="gs">' + esc(sub) + '</span>' : '') + '</div>' : '';
-      return '<section class="group">' + head + '<div class="grid">' + pills(g.items) + '</div></section>';
+      var cover = g.name && colPhotos[g.name] ? '<button type="button" class="group-photo">' + imgTag(colPhotos[g.name], title) + '</button>' : '';
+      var withPhotos = g.items.some(function(p){ return p.photo; });
+      return '<section class="group">' + head + cover + '<div class="grid' + (withPhotos ? ' photos' : '') + '">' + pills(g.items, withPhotos) + '</div></section>';
     }).join('');
   }
-  function pills(items){
+  function pills(items, withPhotos){
     return items.map(function(p){
       var inCart = qtyInCart(p.code, -1);
       var sold = p.stock <= 0;
       var stockTxt = sold ? t('sold') : (p.stock <= 2 ? t('left', { n: p.stock }) : '');
       return '<button class="code' + (sold ? ' soldout' : '') + (inCart ? ' in-cart' : '') + '" data-code="' + esc(p.code) + '" aria-label="' + t('code') + ' ' + esc(p.code) + (typeLabel(p) ? ', ' + esc(typeLabel(p)) : '') + (stockTxt ? ', ' + stockTxt : '') + '"' + (sold ? ' aria-disabled="true"' : '') + '>' +
+        (withPhotos ? '<span class="ph">' + (p.photo ? imgTag(p.photo, p.code) : '') + '</span>' : '') +
         '<span class="c">' + esc(p.code) + '</span>' +
       '</button>';
     }).join('');
   }
   $('grid').addEventListener('click', function(e){
+    var gp = e.target.closest('.group-photo'); if (gp){ zoom(gp); return; }
     var b = e.target.closest('.code'); if (!b) return;
     var p = byCode[b.dataset.code]; if (!p) return;
     if (p.stock <= 0){ toast(t('sold_toast', { c: p.code })); return; }
@@ -623,6 +656,7 @@
   var pick = { p: null, qty: 1, size: null };
   function openPick(p){
     pick = { p: p, qty: 1, size: null };
+    $('pickPhoto').innerHTML = p.photo ? imgTag(p.photo, p.code) : ''; $('pickPhoto').classList.toggle('hidden', !p.photo);
     $('pickCode').textContent = p.code;
     var nm = [p.collection || '', p.name && p.name.id && p.name.id !== p.code ? p.name.id : '', typeLabel(p)].filter(Boolean).join(' · ');
     $('pickName').textContent = nm; $('pickName').classList.toggle('hidden', !nm);
@@ -677,7 +711,7 @@
       $('cartList').innerHTML = cart.map(function(c, i){
         var p = byCode[c.code] || { price: 0, stock: 0 };
         var canAdd = maxFor(p, i) > c.qty;
-        return '<div class="cart-item">' +
+        return '<div class="cart-item">' + (p.photo ? imgTag(p.photo, c.code, 'th') : '') +
           '<div class="info"><div class="c">' + esc(c.code) + '</div><div class="m">' + (typeLabel(p) ? esc(typeLabel(p)) + ' · ' : '') + rp(p.price) + (c.size ? ' · ' + t('size', { s: esc(c.size) }) : '') + '</div></div>' +
           '<div class="stepper"><button data-dec="' + i + '" aria-label="' + t('less') + '">−</button><span>' + c.qty + '</span><button data-inc="' + i + '"' + (canAdd ? '' : ' disabled') + ' aria-label="' + t('more') + '">+</button></div>' +
           '<div class="p">' + rp(p.price * c.qty) + usdSpan(p.price * c.qty) + '</div>' +
