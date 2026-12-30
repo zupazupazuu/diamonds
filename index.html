@@ -397,7 +397,7 @@
       g_cu_n:'Copper <small>tembaga</small>', g_cu:'Akan berkarat, lebih murah.',
       g_ag:'Tidak akan berkarat, agak mahal.',
       cart:'Keranjang', close:'Tutup', less:'Kurangi', more:'Tambah',
-      preorder:'Pre-order {n} hari', code:'Kode', pick_size:'Pilih ukuran', qty:'Jumlah',
+      preorder:'Pre-order {n} hari', po_until:'tutup {d}', code:'Kode', pick_size:'Pilih ukuran', qty:'Jumlah',
       cart_note:'Belum termasuk ongkir JNT. Ongkir dibayar ke kurir saat paket sampai.',
       ship_title:'Data pengiriman', f_name:'Nama penerima', f_phone:'No. WhatsApp',
       f_email:'Email <small>(opsional)</small>', f_addr:'Alamat lengkap', f_addr_ph:'Jalan, no. rumah, RT/RW, kelurahan',
@@ -427,7 +427,7 @@
       g_cu_n:'Copper', g_cu:'Will tarnish, more affordable.',
       g_ag:'Will not rust, a bit pricier.',
       cart:'Cart', close:'Close', less:'Less', more:'More',
-      preorder:'Pre-order, {n} days', code:'Code', pick_size:'Choose size', qty:'Quantity',
+      preorder:'Pre-order, {n} days', po_until:'order by {d}', code:'Code', pick_size:'Choose size', qty:'Quantity',
       cart_note:'Excludes JNT shipping. Shipping is paid to the courier on delivery.',
       ship_title:'Shipping details', f_name:'Recipient name', f_phone:'WhatsApp number',
       f_email:'Email <small>(optional)</small>', f_addr:'Full address', f_addr_ph:'Street, house no., RT/RW, village',
@@ -521,12 +521,18 @@
     var n = (p.name && (p.name[lang] || p.name.id)) || '';
     return n.replace(/^\s*[A-Z0-9]+\s*-\s*\d+\s*D\s*-\s*/i, '').trim() || p.code;
   }
-  // lama pre-order (hari) dibaca dari awalan nama, mis. "KODESUPPLIER - 30D - ..."; 0 = bukan pre-order
+  // PO / ready stock mengikuti ceklis di Toko Panel (PO = 30 hari); awalan nama "KODESUPPLIER - 30D - ..." hanya cadangan. 0 = bukan pre-order
   function poDays(p){
+    if (p.stockType) return p.stockType === 'po30' ? 30 : 0;
     var m = String((p.name && (p.name.id || p.name.en)) || '').match(/^\s*[A-Z0-9]+\s*-\s*(\d+)\s*D\s*-/i);
     return m ? Number(m[1]) : 0;
   }
-  function poText(p){ var d = poDays(p); return d ? t('preorder', { n: d }) : ''; }
+  function poDate(d){ return new Date(d + 'T00:00:00Z').toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' }); }
+  function poText(p){
+    var n = poDays(p), d = p.poCloseDate;
+    if (!n) return '';
+    return t('preorder', { n: n }) + (d ? ' · ' + t('po_until', { d: poDate(d) }) : '');
+  }
   function qtyInCart(code, exceptIdx){
     return cart.reduce(function(a, c, i){ return a + (c.code === code && i !== exceptIdx ? c.qty : 0); }, 0);
   }
