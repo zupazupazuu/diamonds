@@ -181,6 +181,8 @@
   .label{font-size:11.5px;letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
 
   .pick-code{font-family:'Fraunces',serif;font-size:clamp(24px,6.4vw,30px);line-height:1.2;overflow-wrap:anywhere;letter-spacing:.02em;margin:6px 0 4px}
+  .po{display:inline-block;margin-top:12px;border:1px solid var(--gold);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:500;color:var(--gold-soft)}
+  .cart-item .po{margin-top:3px;padding:0;border:none;border-radius:0;font-size:12.5px}
   .pick-name{color:var(--dim);font-size:14px}
   .pick-price{font-family:'Fraunces',serif;font-size:30px;color:var(--gold-soft);margin:18px 0 2px}
   .usd{display:block;font-family:'Work Sans',sans-serif;font-size:13px;color:var(--taupe);letter-spacing:.01em;margin-top:2px}
@@ -313,6 +315,7 @@
   <button type="button" class="pick-photo hidden" id="pickPhoto"></button>
   <div class="pick-code" id="pickCode"></div>
   <div class="pick-name" id="pickName"></div>
+  <div class="po hidden" id="pickPo"></div>
   <div class="pick-price" id="pickPrice"></div>
   <div class="pick-stock" id="pickStock"></div>
   <div id="pickSizeWrap" class="hidden">
@@ -394,7 +397,7 @@
       g_cu_n:'Copper <small>tembaga</small>', g_cu:'Akan berkarat, lebih murah.',
       g_ag:'Tidak akan berkarat, agak mahal.',
       cart:'Keranjang', close:'Tutup', less:'Kurangi', more:'Tambah',
-      code:'Kode', pick_size:'Pilih ukuran', qty:'Jumlah',
+      preorder:'Pre-order {n} hari', code:'Kode', pick_size:'Pilih ukuran', qty:'Jumlah',
       cart_note:'Belum termasuk ongkir JNT. Ongkir dibayar ke kurir saat paket sampai.',
       ship_title:'Data pengiriman', f_name:'Nama penerima', f_phone:'No. WhatsApp',
       f_email:'Email <small>(opsional)</small>', f_addr:'Alamat lengkap', f_addr_ph:'Jalan, no. rumah, RT/RW, kelurahan',
@@ -424,7 +427,7 @@
       g_cu_n:'Copper', g_cu:'Will tarnish, more affordable.',
       g_ag:'Will not rust, a bit pricier.',
       cart:'Cart', close:'Close', less:'Less', more:'More',
-      code:'Code', pick_size:'Choose size', qty:'Quantity',
+      preorder:'Pre-order, {n} days', code:'Code', pick_size:'Choose size', qty:'Quantity',
       cart_note:'Excludes JNT shipping. Shipping is paid to the courier on delivery.',
       ship_title:'Shipping details', f_name:'Recipient name', f_phone:'WhatsApp number',
       f_email:'Email <small>(optional)</small>', f_addr:'Full address', f_addr_ph:'Street, house no., RT/RW, village',
@@ -518,6 +521,12 @@
     var n = (p.name && (p.name[lang] || p.name.id)) || '';
     return n.replace(/^\s*[A-Z0-9]+\s*-\s*\d+\s*D\s*-\s*/i, '').trim() || p.code;
   }
+  // lama pre-order (hari) dibaca dari awalan nama, mis. "KODESUPPLIER - 30D - ..."; 0 = bukan pre-order
+  function poDays(p){
+    var m = String((p.name && (p.name.id || p.name.en)) || '').match(/^\s*[A-Z0-9]+\s*-\s*(\d+)\s*D\s*-/i);
+    return m ? Number(m[1]) : 0;
+  }
+  function poText(p){ var d = poDays(p); return d ? t('preorder', { n: d }) : ''; }
   function qtyInCart(code, exceptIdx){
     return cart.reduce(function(a, c, i){ return a + (c.code === code && i !== exceptIdx ? c.qty : 0); }, 0);
   }
@@ -669,6 +678,7 @@
     $('pickCode').textContent = pname(p);
     var nm = [pname(p) !== p.code ? t('code') + ' ' + p.code : '', p.collection || '', typeLabel(p)].filter(Boolean).join(' · ');
     $('pickName').textContent = nm; $('pickName').classList.toggle('hidden', !nm);
+    $('pickPo').textContent = poText(p); $('pickPo').classList.toggle('hidden', !poText(p));
     $('pickPrice').innerHTML = rp(p.price) + usdSpan(p.price);
     $('pickStock').textContent = t('stock', { n: p.stock }) + (p.needsSize ? '' : t('all_size'));
     $('pickErr').classList.add('hidden');
@@ -721,7 +731,7 @@
         var p = byCode[c.code] || { code: c.code, price: 0, stock: 0 };
         var canAdd = maxFor(p, i) > c.qty;
         return '<div class="cart-item">' + (p.photo ? imgTag(p.photo, pname(p), 'th') : '') +
-          '<div class="info"><div class="c">' + esc(pname(p)) + '</div><div class="m">' + (typeLabel(p) ? esc(typeLabel(p)) + ' · ' : '') + rp(p.price) + (c.size ? ' · ' + t('size', { s: esc(c.size) }) : '') + '</div></div>' +
+          '<div class="info"><div class="c">' + esc(pname(p)) + '</div><div class="m">' + (typeLabel(p) ? esc(typeLabel(p)) + ' · ' : '') + rp(p.price) + (c.size ? ' · ' + t('size', { s: esc(c.size) }) : '') + '</div>' + (poText(p) ? '<span class="po">' + esc(poText(p)) + '</span>' : '') + '</div>' +
           '<div class="stepper"><button data-dec="' + i + '" aria-label="' + t('less') + '">−</button><span>' + c.qty + '</span><button data-inc="' + i + '"' + (canAdd ? '' : ' disabled') + ' aria-label="' + t('more') + '">+</button></div>' +
           '<div class="p">' + rp(p.price * c.qty) + usdSpan(p.price * c.qty) + '</div>' +
         '</div>';
